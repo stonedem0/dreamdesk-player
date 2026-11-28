@@ -117,10 +117,10 @@ export const SKINS: Record<string, Skin> = {
       // edge, --skin-icon-hi, is on every icon (also shuffle and repeat) and on the labels of the text buttons.
       '--skin-icon-fill':      '#2a2130',
       '--skin-icon-lo':        '#2a2130',
-      '--skin-icon-hi':        'rgba(255,255,255,0.85)',
+      '--skin-icon-hi':        'rgba(255,255,255,0.6)',
       // The labels on text buttons: the icons' colour, with the same pale edge below-right
       '--skin-label-color':    '#2a2130',
-      '--skin-label-shadow':   '1px 1px 0 rgba(255,255,255,0.85)',
+      '--skin-label-shadow':   '1px 1px 0 rgba(255,255,255,0.6)',
       // A pressed button, or a toggle that is on: a fine checkerboard of pink, as in Winamp's dithered buttons
       // Hovering a button: a little deeper pink, not brighter (it is already nearly white)
       '--skin-hover-filter':   'brightness(0.96) saturate(1.25)',
