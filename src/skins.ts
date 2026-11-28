@@ -89,13 +89,13 @@ export const SKINS: Record<string, Skin> = {
     vars: {
       '--player-bg':           '#fff5fa',
       '--player-bg-soft':      'rgba(255,245,250,0.75)',
-      // The screens (display, ticker, kbps/kHz): a soft plum-charcoal, not pure black
-      '--player-bg-strong':    '#2e2535',
+      // The screens (display, ticker, kbps/kHz): a deep plum, not pure black
+      '--player-bg-strong':    '#1c1722',
       '--border-color':        '#3d2d33',
       '--color-text-primary':  '#5b3a4b',
       '--color-text-secondary':'#1c1c1c',
       '--playlist-text-shadow':'none',
-      '--color-display-bg':    '#2e2535',
+      '--color-display-bg':    '#1c1722',
       '--color-screen-text':   '#ffb6c8',
       '--screen-text-shadow':  'none',
       // '--screen-text-shadow':  '0 0 2px rgba(247,94,189,.95), 0 0 5px rgba(247,94,189,.85), 0 0 9px rgba(247,94,189,.7)',
@@ -113,11 +113,11 @@ export const SKINS: Record<string, Skin> = {
       // Button and icon shadows: a darker pink, not black
       '--skin-bevel-lo':       'rgba(214,92,126,0.36)',
       '--skin-bevel-lo-soft':  'rgba(214,92,126,0.12)',
-      // The icons themselves: black, with the white edge below-right giving them depth
-      '--skin-icon-fill':      '#16100f',
-      '--skin-icon-lo':        '#16100f',
-      // The labels on text buttons: the icons' black, with the same pale edge below-right
-      '--skin-label-color':    '#16100f',
+      // The icons themselves: a deep plum-charcoal, with the white edge below-right giving them depth
+      '--skin-icon-fill':      '#2a2130',
+      '--skin-icon-lo':        '#2a2130',
+      // The labels on text buttons: the icons' colour, with the same pale edge below-right
+      '--skin-label-color':    '#2a2130',
       '--skin-label-shadow':   '1px 1px 0 rgba(255,255,255,0.5)',
       // A pressed button, or a toggle that is on: a fine checkerboard of pink, as in Winamp's dithered buttons
       // Hovering a button: a little deeper pink, not brighter (it is already nearly white)
