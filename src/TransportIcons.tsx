@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 /**
  * The transport buttons' icons, drawn the way Winamp's are: an outline pushed
  * into the button, with the button's own face inside, lit from the top-left.
@@ -50,17 +52,36 @@ export const EjectIcon = () => (
 
 /**
  * Shuffle and repeat are line drawings (arrows), not closed shapes, so they are
- * engraved another way: the drawing in the icon colour, over a copy of it one
- * step below-right in the light edge colour. The same light edge colour as the
- * other icons and the labels on text buttons (--skin-icon-hi), and the same
- * weight of line and size, so all of them look engraved the same way.
+ * engraved by layering, to look like the closed icons: the drawing in the ink
+ * colour; a band of the light edge colour just inside its edges that face
+ * down and right (the drawing again, over itself, with the ink copy moved
+ * up-left, all cut to the ink's own shape); and a line of the light edge
+ * colour just outside those edges (a copy moved down-right, behind). The same
+ * light edge colour (--skin-icon-hi) as the other icons and the labels on text
+ * buttons, and the same weight of line and size, so all look engraved alike.
  */
-const LineIcon = ({ children }: { children: React.ReactNode }) => (
-  <svg className="dd-player__icon" viewBox="-1 -1 12 12" width="12" height="12" aria-hidden="true" focusable="false">
-    <g style={{ color: 'var(--skin-icon-hi, rgba(255,255,255,0.5))' }} transform="translate(0.8 0.8)">{children}</g>
-    <g style={{ color: 'var(--skin-icon-fill, currentColor)' }}>{children}</g>
-  </svg>
-);
+const LineIcon = ({ children }: { children: React.ReactNode }) => {
+  const mask = `dd-engrave-${useId().replace(/:/g, '')}`;
+  const edge = 0.6; // the pale line outside the outline: half the closed icons' 1.1 edge
+  const band = 0.4; // the band inside it: a little narrower, as these lines are thin
+  const hi = 'var(--skin-icon-hi, rgba(255,255,255,0.5))';
+  const ink = 'var(--skin-icon-fill, currentColor)';
+  return (
+    <svg className="dd-player__icon" viewBox="-1 -1 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+      <defs>
+        <mask id={mask} maskUnits="userSpaceOnUse" x="-1" y="-1" width="12" height="12">
+          <g style={{ color: '#fff' }}>{children}</g>
+        </mask>
+      </defs>
+      <g style={{ color: hi }} transform={`translate(${edge} ${edge})`}>{children}</g>
+      <g style={{ color: ink }}>{children}</g>
+      <g mask={`url(#${mask})`}>
+        <g style={{ color: hi }}>{children}</g>
+        <g style={{ color: ink }} transform={`translate(${-band} ${-band})`}>{children}</g>
+      </g>
+    </svg>
+  );
+};
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.1, strokeLinejoin: 'round', strokeLinecap: 'butt' } as const;
 
