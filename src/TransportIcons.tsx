@@ -15,7 +15,7 @@ const Icon = ({ shape, lit }: { shape: React.ReactNode; lit: string[] /* the top
   <svg className="dd-player__icon" viewBox="-1 -1 12 12" width="11" height="11" aria-hidden="true" focusable="false">
     <g fill="none" strokeWidth="1" strokeLinejoin="miter" strokeLinecap="butt">
       {/* White, a little stronger than the bevel's: on a pale button the lit edge has to show to close the shape, but not so strong it clashes with the shadow */}
-      <g style={{ stroke: 'var(--icon-hi, rgba(255,255,255,0.5))', fill: 'var(--skin-icon-fill, none)' }} strokeWidth="1.1">{shape}</g>
+      <g style={{ stroke: 'var(--skin-icon-hi, rgba(255,255,255,0.5))', fill: 'var(--skin-icon-fill, none)' }} strokeWidth="1.1">{shape}</g>
       <g style={{ stroke: 'var(--skin-icon-lo, var(--bevel-lo))' }}>{lit.map((d) => <path key={d} d={d} />)}</g>
     </g>
   </svg>
@@ -51,16 +51,18 @@ export const EjectIcon = () => (
 /**
  * Shuffle and repeat are line drawings (arrows), not closed shapes, so they are
  * engraved another way: the drawing in the icon colour, over a copy of it one
- * step below-right in the light edge colour.
+ * step below-right in the light edge colour. The same light edge colour as the
+ * other icons and the labels on text buttons (--skin-icon-hi), and the same
+ * weight of line and size, so all of them look engraved the same way.
  */
 const LineIcon = ({ children }: { children: React.ReactNode }) => (
-  <svg className="dd-player__icon" viewBox="-1 -1 12 12" width="14" height="14" aria-hidden="true" focusable="false">
-    <g style={{ color: 'var(--skin-icon-hi, rgba(255,255,255,0.5))' }} transform="translate(0.7 0.7)">{children}</g>
+  <svg className="dd-player__icon" viewBox="-1 -1 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+    <g style={{ color: 'var(--skin-icon-hi, rgba(255,255,255,0.5))' }} transform="translate(0.8 0.8)">{children}</g>
     <g style={{ color: 'var(--skin-icon-fill, currentColor)' }}>{children}</g>
   </svg>
 );
 
-const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinejoin: 'round', strokeLinecap: 'butt' } as const;
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.1, strokeLinejoin: 'round', strokeLinecap: 'butt' } as const;
 
 export const ShuffleIcon = () => (
   <LineIcon>
