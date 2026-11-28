@@ -89,12 +89,13 @@ export const SKINS: Record<string, Skin> = {
     vars: {
       '--player-bg':           '#fff5fa',
       '--player-bg-soft':      'rgba(255,245,250,0.75)',
-      '--player-bg-strong':    '#000000',
+      // The screens (display, ticker, kbps/kHz): a soft plum-charcoal, not pure black
+      '--player-bg-strong':    '#2e2535',
       '--border-color':        '#3d2d33',
       '--color-text-primary':  '#5b3a4b',
       '--color-text-secondary':'#1c1c1c',
       '--playlist-text-shadow':'none',
-      '--color-display-bg':    '#000000',
+      '--color-display-bg':    '#2e2535',
       '--color-screen-text':   '#ffb6c8',
       '--screen-text-shadow':  'none',
       // '--screen-text-shadow':  '0 0 2px rgba(247,94,189,.95), 0 0 5px rgba(247,94,189,.85), 0 0 9px rgba(247,94,189,.7)',
