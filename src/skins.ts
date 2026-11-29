@@ -144,7 +144,7 @@ export const SKINS: Record<string, Skin> = {
       '--dd-border':           '2px solid #3d2d33',
       '--dd-header-bg':        'linear-gradient(90deg,#fde2e4,#fec5bb,#fff1e6,#bee1e6,#a7fcfb,#c8b6ff)',
       '--dd-header-color':     '#3d2d33',
-      '--dd-header-shadow':    'none',
+      '--dd-header-shadow':    '1px 1px 0 rgba(255,255,255,0.6)', // the title: the same engraved edge as the icons and labels
       '--dd-header-height':    '1.4rem',
       '--dd-header-font-size': '0.75rem',
       '--dd-header-padding':   '0 4px 0 6px',
