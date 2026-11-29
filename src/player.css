@@ -487,6 +487,19 @@
   text-shadow: var(--skin-label-shadow, none);
 }
 
+/* The plain text on the pale parts of the player (units, vol and bal and their values, the times, the EQ's
+   labels, the panel headers): the same engraved edge as the icons and the labels on buttons, so all text is
+   standard. Not the lit text inside the dark screens. A skin sets the edge in --skin-label-shadow. */
+.dd-player .dd-player__screen-unit,
+.dd-player .dd-player__row-label,
+.dd-player .dd-player__row-value,
+.dd-player .dd-player__seek-time,
+.dd-player .dd-player__eq-sliders label span,
+.dd-player .dd-player__eq-header,
+.dd-player .dd-player__playlist-header {
+  text-shadow: var(--skin-label-shadow, none);
+}
+
 /* ── Playlist dock ───────────────────────────────────────────────────────── */
 
 .dd-player__playlist {
