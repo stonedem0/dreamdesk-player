@@ -85,6 +85,11 @@ export interface PlayerProps {
   onVisualizerToggle?: () => void;
   /** Whether that visualizer is open, so the menu ticks it. */
   visualizerOpen?: boolean;
+  /**
+   * Plays this track: jumps to it if the playlist has it (same src), else adds
+   * it at the end. Played when `key` changes, so the same track can be asked for again.
+   */
+  play?: { track: Track; key: string | number };
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
@@ -143,6 +148,7 @@ export function Player({
   onAudioSource,
   onVisualizerToggle,
   visualizerOpen = false,
+  play,
 }: PlayerProps) {
   const [skinId, setSkinId] = useState(initialSkinId);
   const skin: Skin = SKINS[skinId] ?? SKINS[DEFAULT_SKIN]!;
@@ -335,6 +341,22 @@ export function Player({
     setTrackLabel(tracks[i].artist ? `${tracks[i].title} — ${tracks[i].artist}` : tracks[i].title);
     await engineRef.current?.start();
   }, []);
+
+  // ── Asked to play a track ─────────────────────────────────────────────────
+  const playKey = play?.key;
+  const playRef = useRef(play);
+  useEffect(() => { playRef.current = play; }, [play]);
+  useEffect(() => {
+    const track = playRef.current?.track;
+    if (!track) return;
+    const list = playlistRef.current;
+    const at = list.findIndex((t) => t.src === track.src);
+    if (at >= 0) { playTrack(at); return; }
+    const next = [...list, track];
+    playlistRef.current = next;
+    setPlaylist(next);
+    playTrack(next.length - 1, next);
+  }, [playKey, playTrack]);
 
   // ── Navigation ────────────────────────────────────────────────────────────
   const goNext = useCallback(() => {

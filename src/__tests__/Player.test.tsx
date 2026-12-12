@@ -185,6 +185,24 @@ describe('Player — the playlist, Winamp style', () => {
     expect(nowPlaying()).toContain('Archangel');
   });
 
+  it('plays the track it is asked to: jumps to it in the playlist, or adds it at the end', async () => {
+    const start = vi.spyOn(AudioEngine.prototype, 'start');
+    const { rerender } = render(<Player initialTracks={MANY} defaultFullscreen play={{ track: MANY[2], key: 1 }} />);
+    await act(async () => {});
+    expect(nowPlaying()).toContain('Blue Monday');
+    expect(start).toHaveBeenCalledTimes(1);
+    const extra = { title: 'Untrue', artist: 'Burial', src: '/untrue.mp3' };
+    await act(async () => { rerender(<Player initialTracks={MANY} defaultFullscreen play={{ track: extra, key: 2 }} />); });
+    expect(titles()).toEqual([...MANY.map((t) => `${t.title} — ${t.artist}`), 'Untrue — Burial']);
+    expect(nowPlaying()).toContain('Untrue');
+    // The same request again (a re-render) does nothing; a new key plays it again
+    await act(async () => { rerender(<Player initialTracks={MANY} defaultFullscreen play={{ track: { ...extra }, key: 2 }} />); });
+    expect(start).toHaveBeenCalledTimes(2);
+    await act(async () => { rerender(<Player initialTracks={MANY} defaultFullscreen play={{ track: { ...extra }, key: 3 }} />); });
+    expect(start).toHaveBeenCalledTimes(3);
+    expect(titles()).toHaveLength(MANY.length + 1);
+  });
+
   it('Ctrl/⌘-click and Shift-click select several', async () => {
     render(<Player initialTracks={MANY} defaultFullscreen />);
     await act(async () => { fireEvent.click(rows()[0]); });
