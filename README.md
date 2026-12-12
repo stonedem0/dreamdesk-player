@@ -64,6 +64,7 @@ Like Winamp: click a track to select it (Ctrl/⌘ or Shift for several) and doub
 | Prop | |
 |---|---|
 | `initialTracks` | `{ title, artist, src }[]` to start with |
+| `play` | `{ track, key }`: plays `track` (jumping to it if the playlist has its `src`, else adding it at the end) whenever `key` changes, e.g. when a host opens a song file |
 | `skin` / `onSkinChange` | `"tokyo-3-sunset"` or `"pastelcore"`; called when the visitor picks one |
 | `defaultFullscreen` / `onFullscreenChange` | start expanded (playlist and EQ open); called when it changes |
 | `defaultVisualizerMode` / `onVisualizerModeChange` | `"bars"`, `"scope"` or `"off"`; called when it changes |
