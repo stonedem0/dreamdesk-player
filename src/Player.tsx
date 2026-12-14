@@ -450,11 +450,14 @@ export function Player({
     let p = bytesCacheRef.current.get(src);
     if (!p) {
       p = (async () => {
-        try {
-          const h = await fetch(src, { method: 'HEAD', cache: 'force-cache' });
-          const n = parseInt(h.headers.get('content-length') ?? '0', 10) || 0;
-          if (n) return n;
-        } catch (_) { /* some servers refuse HEAD: download it instead */ }
+        // A blob: or data: address (a song from the visitor's own files) has no HEAD: it's in memory, read it
+        if (!/^(blob|data):/.test(src)) {
+          try {
+            const h = await fetch(src, { method: 'HEAD', cache: 'force-cache' });
+            const n = parseInt(h.headers.get('content-length') ?? '0', 10) || 0;
+            if (n) return n;
+          } catch (_) { /* some servers refuse HEAD: download it instead */ }
+        }
         try { return (await (await fetch(src, { cache: 'force-cache' })).blob()).size; } catch (_) { return 0; }
       })();
       bytesCacheRef.current.set(src, p);
