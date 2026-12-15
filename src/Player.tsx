@@ -247,7 +247,8 @@ export function Player({
     if (!viz.toggle) return;
     if (isFullscreen) {
       preFsVizRef.current = viz.open;
-      if (!viz.open) viz.toggle();
+      // Nothing to visualize in Listening mode
+      if (!viz.open && !listeningRef.current) viz.toggle();
     } else if (viz.open && !preFsVizRef.current) viz.toggle();
   }, [onFullscreenChange]);
 
@@ -740,7 +741,7 @@ export function Player({
     ...(isListening ? [] : [{ label: 'Equalizer', run: () => togglePanel('eq'), checked: showEq }]),
     ...(listening ? [{ label: 'Listening', run: toggleMode, checked: isListening }] : []),
     // Winamp started its visualization plugin (MilkDrop) from here, not a button
-    ...(onVisualizerToggle ? [{ label: 'Visualization', run: onVisualizerToggle, checked: visualizerOpen }] : []),
+    ...(onVisualizerToggle && !isListening ? [{ label: 'Visualization', run: onVisualizerToggle, checked: visualizerOpen }] : []),
     'separator',
     { heading: 'Skins' },
     ...Object.values(SKINS).map(sk => ({ label: sk.label, run: () => chooseSkin(sk.id), checked: sk.id === skinId })),
@@ -815,8 +816,10 @@ export function Player({
   const scrobbles = np.data ? listeningRows(np.data) : [];
   const latest = scrobbles[0];
   const nowMs = Date.now();
+  // While the endpoint isn't answering, the last live track may be long over: no LIVE then
+  const offline = np.status === 'error';
   const when = (t: { nowPlaying?: boolean; playedAt?: number }) =>
-    (t.nowPlaying ? 'LIVE' : t.playedAt !== undefined ? ago(t.playedAt, nowMs) : '');
+    (t.nowPlaying ? (offline ? '' : 'LIVE') : t.playedAt !== undefined ? ago(t.playedAt, nowMs) : '');
   const tickerText = !isListening ? trackLabel
     : latest ? `${latest.artist} - ${latest.title}`
     : np.status === 'loading' ? 'connecting to last.fm…'
@@ -854,7 +857,7 @@ export function Player({
 
           <div className="dd-player__viz">
             {isListening ? (
-              <span className={`dd-player__live${latest?.nowPlaying ? ' dd-player__live--on' : ''}`}>{latest ? when(latest) : ''}</span>
+              <span className={`dd-player__live${latest?.nowPlaying && !offline ? ' dd-player__live--on' : ''}`}>{offline && latest ? 'offline' : latest ? when(latest) : ''}</span>
             ) : (<>
             <button type="button" className="dd-player__timer" onClick={switchTime}
               title={timeMode === 'elapsed' ? 'Time played (click for time left)' : 'Time left (click for time played)'}
@@ -987,7 +990,7 @@ export function Player({
               {/* Scrobbles: text only, nothing to play */}
               {isListening && scrobbles.map((t, i) => (
                 <li key={`${i}-${t.playedAt ?? 'live'}`} className={t.nowPlaying ? 'active' : undefined}>
-                  <span className={`dd-player__track-length${t.nowPlaying ? ' dd-player__live--on' : ''}`}>{when(t)}</span>
+                  <span className={`dd-player__track-length${t.nowPlaying && !offline ? ' dd-player__live--on' : ''}`}>{when(t)}</span>
                   {`${t.artist} - ${t.title}`}
                 </li>
               ))}

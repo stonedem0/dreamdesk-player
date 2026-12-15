@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AudioEngine } from '../../core/index.js';
 import { Player } from '../Player';
 
 // Stand-in for @dreamdesk/ui's Window that records its props (as in Player.test.tsx)
@@ -165,6 +166,11 @@ describe('Player Listening mode', () => {
   });
 
   it('pauses the song when switching to Listening, and ignores Z X C V B', async () => {
+    // Inside the Player means inside its window (as in Player.test.tsx), so keys reach it
+    vi.spyOn(Element.prototype, 'closest').mockImplementation(function (this: Element, sel: string) {
+      if (sel === '.dd-window') return document.querySelector('[data-testid="window"]');
+      return Element.prototype.matches.call(this, sel) ? this : null;
+    });
     render(<Player initialTracks={TRACKS} listening={LISTENING} />);
     await act(async () => { fireEvent.click(playBtn()!); });
     const pause = vi.mocked(HTMLMediaElement.prototype.pause);
@@ -173,10 +179,58 @@ describe('Player Listening mode', () => {
     await act(async () => { fireEvent.click(screen.getByText('FM')); });
     expect(pause).toHaveBeenCalled();
     play.mockClear();
+    const start = vi.spyOn(AudioEngine.prototype, 'start');
     const body = document.querySelector('.dd-player__body')!;
     fireEvent.pointerDown(body);
-    await act(async () => { fireEvent.keyDown(body, { key: 'x' }); });
+    for (const key of ['x', 'c', 'b', 'z']) await act(async () => { fireEvent.keyDown(body, { key }); });
+    expect(start).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
+    // Back in Files, X plays again (so the check above isn't vacuous)
+    await act(async () => { fireEvent.click(screen.getByText('FM')); });
+    await act(async () => { fireEvent.keyDown(body, { key: 'x' }); });
+    expect(start).toHaveBeenCalled();
+  });
+
+  it('the media keys do nothing in Listening', async () => {
+    const session = { metadata: null, playbackState: 'none', setActionHandler: vi.fn(), setPositionState: vi.fn() };
+    Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true });
+    vi.stubGlobal('MediaMetadata', class { constructor(init: object) { Object.assign(this, init); } });
+    const handler = (action: string) => {
+      const set = session.setActionHandler.mock.calls.filter(([a, h]) => a === action && h);
+      return set[set.length - 1]![1] as () => void;
+    };
+    try {
+      const start = vi.spyOn(AudioEngine.prototype, 'start');
+      render(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" />);
+      await act(async () => { handler('play')(); handler('nexttrack')(); });
+      expect(start).not.toHaveBeenCalled();
+      await act(async () => { fireEvent.click(screen.getByText('FM')); });
+      await act(async () => { handler('play')(); });
+      expect(start).toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaSession');
+    }
+  });
+
+  it('drops LIVE and says offline when the endpoint stops answering', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(<Player listening={{ endpoint: EP, pollMs: 1000 }} defaultMode="listening" defaultFullscreen />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(live()).toBe('LIVE');
+    answer = json({ error: 'x' }, 502);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(live()).toBe('offline');
+    expect(document.querySelector('.dd-player__live--on')).toBeNull();
+    expect(rows()[0].textContent).toBe('Burial - Archangel');
+  });
+
+  it('keeps the visualizer window shut in Listening: no menu item, and expanding does not open it', async () => {
+    const onVisualizerToggle = vi.fn();
+    render(<Player listening={LISTENING} defaultMode="listening" onVisualizerToggle={onVisualizerToggle} />);
+    await act(async () => { fireEvent.contextMenu(document.querySelector('.dd-player__body')!); });
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Visualization' })).toBeNull();
+    act(() => (windowProps.current.onFullscreen as (fs: boolean) => void)(true));
+    expect(onVisualizerToggle).not.toHaveBeenCalled();
   });
 
   it('switches back to Files when the host asks to play a track', async () => {
