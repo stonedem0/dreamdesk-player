@@ -13,6 +13,10 @@ const SKIN_KEY = 'winamp-demo-skin';
 // visit should still look the way it did.
 const FALLBACK_SKIN = 'pastelcore';
 
+// Listening mode, when there's a now-playing endpoint to ask (see README)
+const NOW_PLAYING_URL: string = import.meta.env.VITE_NOW_PLAYING_URL ?? '';
+const LISTENING = NOW_PLAYING_URL ? { endpoint: NOW_PLAYING_URL } : undefined;
+
 function storedSkin(): string {
   try {
     const id = localStorage.getItem(SKIN_KEY);
@@ -42,7 +46,7 @@ function Demo() {
   return (
     <>
       <Player skin={skin} onSkinChange={(id) => { setSkin(id); rememberSkin(id); }} onAudioSource={setSource}
-        onVisualizerToggle={() => setVizOpen((v) => !v)} visualizerOpen={vizOpen} />
+        onVisualizerToggle={() => setVizOpen((v) => !v)} visualizerOpen={vizOpen} listening={LISTENING} />
       {vizOpen && (
         <VisualizerWindow source={source} skin={skin} initialX={200 + 297} initialY={100}
           dockTo={() => document.querySelector<HTMLElement>('.dd-player:not(.dd-player--viz)')}

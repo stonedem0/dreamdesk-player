@@ -1,0 +1,205 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Player } from '../Player';
+
+// Stand-in for @dreamdesk/ui's Window that records its props (as in Player.test.tsx)
+const windowProps = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+vi.mock('@dreamdesk/ui', () => ({
+  Window: (props: Record<string, unknown> & { children?: ReactNode }) => {
+    windowProps.current = props;
+    return <div data-testid="window">{props.children}</div>;
+  },
+}));
+
+const TRACKS = [{ title: 'Rival Dealer', artist: 'Burial', src: '/rival.mp3' }];
+const EP = 'https://np.test/';
+const LISTENING = { endpoint: EP };
+const NOW_S = 1765750000;
+const LIVE_BODY = {
+  nowPlaying: { title: 'Archangel', artist: 'Burial', nowPlaying: true },
+  recent: [{ title: 'Near Dark', artist: 'Burial', playedAt: NOW_S - 12 * 60 }],
+  fetchedAt: NOW_S,
+};
+
+// The endpoint answers `answer()`; anything else (track bytes) as the setup does
+let answer: () => Promise<Response>;
+const realFetch = globalThis.fetch;
+const fetchMock = vi.fn((url: RequestInfo | URL, init?: RequestInit) =>
+  (String(url) === EP ? answer() : realFetch(url, init)));
+const json = (body: unknown, status = 200) => async () => new Response(JSON.stringify(body), { status });
+const endpointCalls = () => fetchMock.mock.calls.filter(([u]) => String(u) === EP).length;
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+let frames: FrameRequestCallback[] = [];
+beforeEach(() => {
+  frames = [];
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.push(cb); return frames.length; });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  vi.stubGlobal('fetch', fetchMock);
+  fetchMock.mockClear();
+  answer = json(LIVE_BODY);
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const neon = () => document.querySelector('.dd-player__neon')?.textContent;
+const live = () => document.querySelector('.dd-player__live')?.textContent;
+const playBtn = () => screen.queryByRole('button', { name: 'Play' });
+const rows = () => [...document.querySelectorAll('.dd-player__track-items li')];
+
+describe('Player Listening mode', () => {
+  it('shows no FM toggle without the listening prop, even with defaultMode="listening"', () => {
+    render(<Player initialTracks={TRACKS} defaultMode="listening" />);
+    expect(screen.queryByText('FM')).toBeNull();
+    expect(playBtn()).not.toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u) === EP)).toBe(false);
+  });
+
+  it('FM switches to Listening and back, and reports it', async () => {
+    const onModeChange = vi.fn();
+    render(<Player initialTracks={TRACKS} listening={LISTENING} onModeChange={onModeChange} />);
+    expect(endpointCalls()).toBe(0); // nothing fetched in Files mode
+    const fm = screen.getByText('FM');
+    expect(fm.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => { fireEvent.click(fm); });
+    expect(onModeChange).toHaveBeenLastCalledWith('listening');
+    expect(fm.getAttribute('aria-pressed')).toBe('true');
+    expect(playBtn()).toBeNull();
+    await act(async () => { fireEvent.click(fm); });
+    expect(onModeChange).toHaveBeenLastCalledWith('files');
+    expect(playBtn()).not.toBeNull();
+    expect(neon()).toBe('Rival Dealer — Burial');
+  });
+
+  it('the right-click menu has a Listening checkbox', async () => {
+    const onModeChange = vi.fn();
+    render(<Player initialTracks={TRACKS} listening={LISTENING} onModeChange={onModeChange} />);
+    await act(async () => { fireEvent.contextMenu(document.querySelector('.dd-player__body')!); });
+    const item = screen.getByRole('menuitemcheckbox', { name: 'Listening' });
+    expect(item.getAttribute('aria-checked')).toBe('false');
+    await act(async () => { fireEvent.click(item); });
+    expect(onModeChange).toHaveBeenCalledWith('listening');
+    expect(playBtn()).toBeNull();
+  });
+
+  it('shows the live track with LIVE', async () => {
+    render(<Player listening={LISTENING} defaultMode="listening" />);
+    await settle();
+    expect(neon()).toBe('Burial - Archangel');
+    expect(live()).toBe('LIVE');
+  });
+
+  it('shows how long ago when nothing is live', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW_S * 1000);
+    answer = json({ ...LIVE_BODY, nowPlaying: null });
+    render(<Player listening={LISTENING} defaultMode="listening" />);
+    await settle();
+    expect(neon()).toBe('Burial - Near Dark');
+    expect(live()).toBe('12 min ago');
+  });
+
+  it('lists the live track then recent scrobbles, not playable', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW_S * 1000);
+    render(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" defaultFullscreen />);
+    await settle();
+    expect(document.querySelector('.dd-player__playlist-header')?.textContent).toBe('recently played');
+    const [first, second] = rows();
+    expect(rows()).toHaveLength(2);
+    expect(first.className).toContain('active');
+    expect(first.textContent).toBe('LIVEBurial - Archangel');
+    expect(second.textContent).toBe('12 min agoBurial - Near Dark');
+    expect(first.getAttribute('tabindex')).toBeNull();
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    play.mockClear();
+    await act(async () => { fireEvent.doubleClick(second); });
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.queryByText('ADD')).toBeNull();
+    expect(document.querySelector('.dd-player__playlist-time')?.textContent).toBe('last.fm');
+  });
+
+  it('shows connecting while the first answer is on its way', () => {
+    answer = () => new Promise<Response>(() => {});
+    render(<Player listening={LISTENING} defaultMode="listening" />);
+    expect(neon()).toBe('connecting to last.fm…');
+  });
+
+  it('shows nothing played yet for an empty answer', async () => {
+    answer = json({ nowPlaying: null, recent: [], fetchedAt: NOW_S });
+    render(<Player listening={LISTENING} defaultMode="listening" />);
+    await settle();
+    expect(neon()).toBe('nothing played yet');
+    expect(live()).toBe('');
+  });
+
+  it("shows couldn't reach last.fm when the endpoint fails", async () => {
+    answer = json({ error: 'last.fm unreachable' }, 502);
+    render(<Player listening={LISTENING} defaultMode="listening" defaultFullscreen />);
+    await settle();
+    expect(neon()).toBe("couldn't reach last.fm");
+    expect(document.querySelector('.dd-player__playlist-time')?.textContent).toBe("couldn't reach last.fm");
+  });
+
+  it('keeps the last good list when a later poll fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(<Player listening={{ endpoint: EP, pollMs: 1000 }} defaultMode="listening" defaultFullscreen />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    answer = json({ error: 'x' }, 502);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(neon()).toBe('Burial - Archangel');
+    expect(rows()).toHaveLength(2);
+    expect(document.querySelector('.dd-player__playlist-time')?.textContent).toBe("couldn't reach last.fm");
+  });
+
+  it('hides EQ, visualizer and controls in Listening', async () => {
+    render(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" defaultFullscreen />);
+    await settle();
+    expect(document.querySelector('.dd-player__eq')).toBeNull();
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(document.querySelector('.dd-player__controls')).toBeNull();
+    expect(document.querySelector('.dd-player__seek')).toBeNull();
+    expect(document.querySelector('.dd-player__vol')).toBeNull();
+    expect(screen.queryByText('EQ')).toBeNull();
+    expect(screen.getByText('PL')).not.toBeNull();
+  });
+
+  it('pauses the song when switching to Listening, and ignores Z X C V B', async () => {
+    render(<Player initialTracks={TRACKS} listening={LISTENING} />);
+    await act(async () => { fireEvent.click(playBtn()!); });
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    pause.mockClear();
+    await act(async () => { fireEvent.click(screen.getByText('FM')); });
+    expect(pause).toHaveBeenCalled();
+    play.mockClear();
+    const body = document.querySelector('.dd-player__body')!;
+    fireEvent.pointerDown(body);
+    await act(async () => { fireEvent.keyDown(body, { key: 'x' }); });
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('switches back to Files when the host asks to play a track', async () => {
+    const onModeChange = vi.fn();
+    const { rerender } = render(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" onModeChange={onModeChange} />);
+    await settle();
+    rerender(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" onModeChange={onModeChange}
+      play={{ track: TRACKS[0], key: 1 }} />);
+    await settle();
+    expect(playBtn()).not.toBeNull();
+    expect(onModeChange).toHaveBeenCalledWith('files');
+  });
+
+  it('stops polling while minimised', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(<Player listening={{ endpoint: EP, pollMs: 1000 }} defaultMode="listening" />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(endpointCalls()).toBe(1);
+    act(() => (windowProps.current.onMinimize as (m: boolean) => void)(true));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(endpointCalls()).toBe(1);
+    act(() => (windowProps.current.onMinimize as (m: boolean) => void)(false));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(endpointCalls()).toBe(2);
+  });
+});

@@ -70,8 +70,18 @@ Like Winamp: click a track to select it (Ctrl/⌘ or Shift for several) and doub
 | `defaultVisualizerMode` / `onVisualizerModeChange` | `"bars"`, `"scope"` or `"off"`; called when it changes |
 | `initialX`, `initialY` / `onMove` | where the window starts; called after it's dragged |
 | `icon`, `disableSnap`, `onClose` | passed to the @dreamdesk/ui window |
+| `listening` | `{ endpoint, pollMs? }`: adds Listening mode (below) |
+| `defaultMode` / `onModeChange` | `"files"` or `"listening"` (only with `listening`); called when it changes |
 
 The `on…Change` callbacks are there so a host can remember the visitor's choices. Build the package with `npm run build`; the output goes to `dist/`.
+
+### Listening mode
+
+With `listening`, an FM button (and Listening in the right-click menu) switches the Player from your files to what you're playing on Last.fm: the live track in the title ticker with a blinking LIVE, or how long ago the last one was, and the recent scrobbles in the playlist. Nothing plays in this mode, so the controls, EQ and visualizer are hidden, and switching to it pauses the song.
+
+`endpoint` is a URL that answers `GET` with `{ nowPlaying, recent, fetchedAt }`, as [lastfm-fecth-lambda](https://github.com/stonedem0/lastfm-fecth-lambda) does; it keeps the Last.fm API key off the page. It must allow your page's origin (CORS). The Player asks it every `pollMs` (30 s by default) only while Listening is showing: not while the tab is hidden or the window is minimised, and less often after errors.
+
+In the demo, set `VITE_NOW_PLAYING_URL` (for example in `.env.local`) to try it.
 
 ## Releasing
 

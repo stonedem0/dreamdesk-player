@@ -13,6 +13,8 @@ import { WINDOW_ICONS } from './windowIcons';
 import { readTags } from './trackTags';
 import { PrevIcon, PauseIcon, PlayIcon, StopIcon, NextIcon, EjectIcon, ShuffleIcon, RepeatIcon } from './TransportIcons';
 import { probeLength } from './trackLength';
+import { ago, listeningRows } from './nowPlaying';
+import { useNowPlaying } from './useNowPlaying';
 import {
   EQ_PRESETS,
   EQ_PRESET_ORDER,
@@ -28,6 +30,8 @@ import {
 export type VisualizerMode = 'bars' | 'scope' | 'off';
 /** What the timer shows: time played, or time left (with a minus, as in Winamp). */
 export type TimeMode = 'elapsed' | 'remaining';
+/** Files plays audio files; Listening shows what the owner is playing on Last.fm. */
+export type PlayerMode = 'files' | 'listening';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -90,6 +94,17 @@ export interface PlayerProps {
    * it at the end. Played when `key` changes, so the same track can be asked for again.
    */
   play?: { track: Track; key: string | number };
+  /**
+   * Adds a Listening mode (the FM button, and in the right-click menu) that
+   * shows the live track and recent scrobbles from a Last.fm now-playing
+   * endpoint (`{ nowPlaying, recent, fetchedAt }`), checked every `pollMs`
+   * (30 s by default). The endpoint must allow this page's origin (CORS).
+   */
+  listening?: { endpoint: string; pollMs?: number };
+  /** The mode to start in; Listening only counts with `listening`. */
+  defaultMode?: PlayerMode;
+  /** Called when the mode is switched (e.g. to remember it). */
+  onModeChange?: (mode: PlayerMode) => void;
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
@@ -149,6 +164,9 @@ export function Player({
   onVisualizerToggle,
   visualizerOpen = false,
   play,
+  listening,
+  defaultMode = 'files',
+  onModeChange,
 }: PlayerProps) {
   const [skinId, setSkinId] = useState(initialSkinId);
   const skin: Skin = SKINS[skinId] ?? SKINS[DEFAULT_SKIN]!;
@@ -179,6 +197,17 @@ export function Player({
   const [eqBands, setEqBands]           = useState<number[]>(Array(7).fill(0));
   // Each track's length in seconds, by src, for the playlist
   const [lengths, setLengths]           = useState<Record<string, number>>({});
+  // Files or Listening (only with the listening prop)
+  const [mode, setMode]                 = useState<PlayerMode>(listening ? defaultMode : 'files');
+  const isListening = !!listening && mode === 'listening';
+  // Read by the keyboard and media-key handlers, which don't re-subscribe
+  const listeningRef = useRef(isListening);
+  useEffect(() => { listeningRef.current = isListening; }, [isListening]);
+  const onModeChangeRef = useRef(onModeChange);
+  useEffect(() => { onModeChangeRef.current = onModeChange; }, [onModeChange]);
+  // No polling while the window is minimised
+  const [minimised, setMinimised]       = useState(false);
+  const nowPlayingState = useNowPlaying(isListening ? listening.endpoint : null, { pollMs: listening?.pollMs, paused: minimised });
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const audioRef      = useRef<HTMLAudioElement | null>(null);
@@ -241,7 +270,8 @@ export function Player({
     const observer = new ResizeObserver(fit);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, []);
+    // Listening mode takes the canvas away: fit the new one when it's back
+  }, [isListening]);
 
   // ── Audio graph (imperative to survive StrictMode double-invoke) ──────────
   // The graph itself lives in core/audio-engine.js, shared with the vanilla
@@ -349,6 +379,12 @@ export function Player({
   useEffect(() => {
     const track = playRef.current?.track;
     if (!track) return;
+    // A track to play needs Files mode
+    if (listeningRef.current) {
+      listeningRef.current = false;
+      setMode('files');
+      onModeChangeRef.current?.('files');
+    }
     const list = playlistRef.current;
     const at = list.findIndex((t) => t.src === track.src);
     if (at >= 0) { playTrack(at); return; }
@@ -501,7 +537,7 @@ export function Player({
     const win = () => bodyRef.current?.closest('.dd-window') ?? null;
     const onPointerDown = (e: PointerEvent) => { inUseRef.current = !!win()?.contains(e.target as Node); };
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || listeningRef.current) return;
       if (!inUseRef.current && !win()?.contains(document.activeElement)) return;
       const t = e.target as HTMLElement;
       if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range')) return;
@@ -540,7 +576,10 @@ export function Player({
       }],
     ];
     // A browser that doesn't know an action throws: skip that one
-    for (const [action, run] of handlers) { try { session.setActionHandler(action, run); } catch { /* unsupported */ } }
+    // Nothing plays in Listening mode, so media keys do nothing there
+    for (const [action, run] of handlers) {
+      try { session.setActionHandler(action, (d) => { if (!listeningRef.current) run(d); }); } catch { /* unsupported */ }
+    }
     return () => { for (const [action] of handlers) { try { session.setActionHandler(action, null); } catch { /* unsupported */ } } };
   }, [handlePlay, handlePause, handleStop, goPrev, goNext]);
 
@@ -678,16 +717,28 @@ export function Player({
   }, [mainMenu]);
 
   const chooseSkin = (id: string) => { setSkinId(id); onSkinChange?.(id); };
+  // Listening pauses the song: there are no controls to stop it from there
+  const switchMode = (next: PlayerMode) => {
+    if (next === 'listening') handlePause();
+    listeningRef.current = next === 'listening';
+    setMode(next);
+    onModeChange?.(next);
+  };
+  const toggleMode = () => switchMode(isListening ? 'files' : 'listening');
   type MainItem = { label: string; run: () => void; checked?: boolean; disabled?: boolean } | 'separator' | { heading: string };
   const mainItems: MainItem[] = [
-    { label: 'Play', run: () => void handlePlay(), disabled: isPlaying || !playlist.length },
-    { label: 'Pause', run: handlePause, disabled: !isPlaying },
-    { label: 'Stop', run: handleStop },
-    { label: 'Previous', run: goPrev, disabled: !playlist.length },
-    { label: 'Next', run: goNext, disabled: !playlist.length },
-    'separator',
+    // Nothing plays in Listening mode: no transport, no EQ
+    ...(isListening ? [] : [
+      { label: 'Play', run: () => void handlePlay(), disabled: isPlaying || !playlist.length },
+      { label: 'Pause', run: handlePause, disabled: !isPlaying },
+      { label: 'Stop', run: handleStop },
+      { label: 'Previous', run: goPrev, disabled: !playlist.length },
+      { label: 'Next', run: goNext, disabled: !playlist.length },
+      'separator' as const,
+    ]),
     { label: 'Playlist', run: () => togglePanel('playlist'), checked: showPlaylist },
-    { label: 'Equalizer', run: () => togglePanel('eq'), checked: showEq },
+    ...(isListening ? [] : [{ label: 'Equalizer', run: () => togglePanel('eq'), checked: showEq }]),
+    ...(listening ? [{ label: 'Listening', run: toggleMode, checked: isListening }] : []),
     // Winamp started its visualization plugin (MilkDrop) from here, not a button
     ...(onVisualizerToggle ? [{ label: 'Visualization', run: onVisualizerToggle, checked: visualizerOpen }] : []),
     'separator',
@@ -759,6 +810,19 @@ export function Player({
     onTimeModeChange?.(next);
   };
 
+  // Listening: the live track (or the last one) in the ticker, the rest in the playlist
+  const np = nowPlayingState;
+  const scrobbles = np.data ? listeningRows(np.data) : [];
+  const latest = scrobbles[0];
+  const nowMs = Date.now();
+  const when = (t: { nowPlaying?: boolean; playedAt?: number }) =>
+    (t.nowPlaying ? 'LIVE' : t.playedAt !== undefined ? ago(t.playedAt, nowMs) : '');
+  const tickerText = !isListening ? trackLabel
+    : latest ? `${latest.artist} - ${latest.title}`
+    : np.status === 'loading' ? 'connecting to last.fm…'
+    : np.status === 'error' ? "couldn't reach last.fm"
+    : 'nothing played yet';
+
   return (
     <>
     <DdWindow
@@ -780,6 +844,7 @@ export function Player({
       fullscreenAnimation={fullscreenAnimation}
       defaultFullscreen={defaultFullscreen}
       onFullscreen={onFullscreen}
+      onMinimize={setMinimised}
       style={{ position: 'absolute', left: initialX, top: initialY, ...skin.vars as React.CSSProperties }}
       className="dd-player"
     >
@@ -788,6 +853,9 @@ export function Player({
         <div className="dd-player__display">
 
           <div className="dd-player__viz">
+            {isListening ? (
+              <span className={`dd-player__live${latest?.nowPlaying ? ' dd-player__live--on' : ''}`}>{latest ? when(latest) : ''}</span>
+            ) : (<>
             <button type="button" className="dd-player__timer" onClick={switchTime}
               title={timeMode === 'elapsed' ? 'Time played (click for time left)' : 'Time left (click for time played)'}
               aria-label={`${timeMode === 'elapsed' ? 'Time played' : 'Time left'} ${timer} (click to switch)`}>{timer}</button>
@@ -797,12 +865,14 @@ export function Player({
               title="Click to change the visualizer"
               onClick={cycleViz}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycleViz(); } }} />
+            </>)}
           </div>
 
           <div className="dd-player__track">
-            <p className="dd-player__neon" data-text={trackLabel}>{trackLabel || ' '}</p>
+            <p className="dd-player__neon" data-text={tickerText}>{tickerText || ' '}</p>
           </div>
 
+          {!isListening && (<>
           <div className="dd-player__screen dd-player__kbps">
             <span className="dd-player__screen-value">{kbps}</span>
             <span className="dd-player__screen-unit">kbps</span>
@@ -811,12 +881,18 @@ export function Player({
             <span className="dd-player__screen-value">{khz}</span>
             <span className="dd-player__screen-unit">kHz</span>
           </div>
+          </>)}
 
           <div className="dd-player__panels">
-            <button className="dd-player__mini-btn" onClick={() => togglePanel('eq')}>EQ</button>
+            {!isListening && <button className="dd-player__mini-btn" onClick={() => togglePanel('eq')}>EQ</button>}
             <button className="dd-player__mini-btn" onClick={() => togglePanel('playlist')}>PL</button>
+            {listening && (
+              <button className={`dd-player__mini-btn${isListening ? ' dd-player__mini-btn--on' : ''}`} aria-pressed={isListening}
+                onClick={toggleMode} title="Listening (last.fm)">FM</button>
+            )}
           </div>
 
+          {!isListening && (<>
           <div className="dd-player__row dd-player__vol">
             <span className="dd-player__row-label">vol</span>
             <input type="range" min={0} max={100} value={volume} className="dd-player__volume" aria-label="Volume"
@@ -864,12 +940,13 @@ export function Player({
               title="Repeat" aria-label="Repeat"
             ><RepeatIcon /></button>
           </div>
+          </>)}
 
         </div>
       </div>
 
       {/* EQ: under the main window, above the playlist, as in Winamp */}
-      {showEq && (
+      {showEq && !isListening && (
         <div className="dd-player__eq" ref={eqDomRef} onContextMenu={openMainMenu}>
           <div className="dd-player__eq-panel">
             <div className="dd-player__eq-header"><span>equalizer</span></div>
@@ -904,10 +981,17 @@ export function Player({
       {/* Playlist */}
       {showPlaylist && (
         <div className="dd-player__playlist" ref={playlistDomRef} onContextMenu={openMainMenu}>
-          <div className="dd-player__playlist-header">playlist</div>
+          <div className="dd-player__playlist-header">{isListening ? 'recently played' : 'playlist'}</div>
           <div className="dd-player__track-list">
             <ol className="dd-player__track-items">
-              {playlist.map((t, i) => (
+              {/* Scrobbles: text only, nothing to play */}
+              {isListening && scrobbles.map((t, i) => (
+                <li key={`${i}-${t.playedAt ?? 'live'}`} className={t.nowPlaying ? 'active' : undefined}>
+                  <span className={`dd-player__track-length${t.nowPlaying ? ' dd-player__live--on' : ''}`}>{when(t)}</span>
+                  {`${t.artist} - ${t.title}`}
+                </li>
+              ))}
+              {!isListening && playlist.map((t, i) => (
                 <li key={i}
                   className={[i === currentIdx && 'active', selected.includes(i) && 'selected'].filter(Boolean).join(' ')}
                   aria-selected={selected.includes(i)}
@@ -924,6 +1008,11 @@ export function Player({
               ))}
             </ol>
           </div>
+          {isListening ? (
+          <div className="dd-player__playlist-statusbar">
+            <span className="dd-player__playlist-time">{np.status === 'error' ? "couldn't reach last.fm" : 'last.fm'}</span>
+          </div>
+          ) : (
           <div className="dd-player__playlist-statusbar">
             <div className="dd-player__playlist-statusbar-btns">
               <button className="dd-player__statusbar-btn" title="Add" onClick={() => uploadRef.current?.click()}>ADD</button>
@@ -946,6 +1035,7 @@ export function Player({
             </div>
             <span className="dd-player__playlist-time" title="Selected / total length">{playlistTime}</span>
           </div>
+          )}
         </div>
       )}
 
