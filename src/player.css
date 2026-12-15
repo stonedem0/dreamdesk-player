@@ -490,14 +490,8 @@
   padding: 1px 0 0 1px;
 }
 
-/* FM stays pressed in while in Listening mode */
-.dd-player__mini-btn.dd-player__mini-btn--on {
-  background-image: var(--skin-pressed-pattern, none);
-  background-size: var(--skin-pressed-size, 4px);
-  box-shadow:
-    inset 1px 1px 0 var(--bevel-lo), inset 2px 2px 0 var(--bevel-lo-soft),
-    inset -1px -1px 0 var(--bevel-hi), inset -2px -2px 0 var(--bevel-hi-soft);
-}
+/* FM, after eject: a little apart from the transport */
+.dd-player__controls .dd-player__fm { margin-left: calc(var(--player-gap) * 2); }
 
 /* Shuffle and Repeat against the right edge */
 .dd-player__shuffle { margin-left: auto; }

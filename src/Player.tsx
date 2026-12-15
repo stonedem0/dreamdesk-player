@@ -889,10 +889,6 @@ export function Player({
           <div className="dd-player__panels">
             {!isListening && <button className="dd-player__mini-btn" onClick={() => togglePanel('eq')}>EQ</button>}
             <button className="dd-player__mini-btn" onClick={() => togglePanel('playlist')}>PL</button>
-            {listening && (
-              <button className={`dd-player__mini-btn${isListening ? ' dd-player__mini-btn--on' : ''}`} aria-pressed={isListening}
-                onClick={toggleMode} title="Listening (last.fm)">FM</button>
-            )}
           </div>
 
           {!isListening && (<>
@@ -924,7 +920,11 @@ export function Player({
             <span className="dd-player__seek-time">-{fmtTime(Math.max(0, duration - currentTime))}</span>
           </div>
 
+          </>)}
+
+          {/* FM sits with the transport (there's no room beside EQ / PL), and stays alone here in Listening */}
           <div className="dd-player__controls">
+            {!isListening && (<>
             <button onClick={goPrev} title="Previous (Z)" aria-label="Previous"><PrevIcon /></button>
             <button className={isPlaying ? 'dd-player__is-pressed' : undefined} onClick={handlePause} disabled={!isPlaying} title="Pause (C)" aria-label="Pause"><PauseIcon /></button>
             <button onClick={handlePlay} title="Play (X)" aria-label="Play"><PlayIcon /></button>
@@ -932,6 +932,12 @@ export function Player({
             <button onClick={goNext} title="Next (B)" aria-label="Next"><NextIcon /></button>
             <button className="dd-player__upload-btn" onClick={() => uploadRef.current?.click()} title="Open file" aria-label="Open file"><EjectIcon /></button>
             <input ref={uploadRef} type="file" accept="audio/*" style={{ display: 'none' }} onChange={handleUpload} />
+            </>)}
+            {listening && (
+              <button className="dd-player__toggle dd-player__fm" aria-pressed={isListening}
+                onClick={toggleMode} title="Listening (last.fm)">FM</button>
+            )}
+            {!isListening && (<>
             <button
               className={`dd-player__toggle dd-player__shuffle${shuffle ? ' dd-player__toggle--on' : ''}`}
               aria-pressed={shuffle} onClick={() => setShuffle(v => !v)}
@@ -942,8 +948,8 @@ export function Player({
               aria-pressed={repeat} onClick={() => setRepeat(v => !v)}
               title="Repeat" aria-label="Repeat"
             ><RepeatIcon /></button>
+            </>)}
           </div>
-          </>)}
 
         </div>
       </div>

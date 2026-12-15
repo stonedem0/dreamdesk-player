@@ -72,6 +72,14 @@ describe('Player Listening mode', () => {
     expect(neon()).toBe('Rival Dealer — Burial');
   });
 
+  it('puts FM in the bottom row of buttons, leaving EQ and PL alone in theirs (it does not fit there)', () => {
+    render(<Player initialTracks={TRACKS} listening={LISTENING} />);
+    const fm = screen.getByText('FM');
+    expect(fm.closest('.dd-player__controls')).not.toBeNull();
+    expect(fm.className).toContain('dd-player__toggle');
+    expect([...document.querySelectorAll('.dd-player__panels button')].map((b) => b.textContent)).toEqual(['EQ', 'PL']);
+  });
+
   it('the right-click menu has a Listening checkbox', async () => {
     const onModeChange = vi.fn();
     render(<Player initialTracks={TRACKS} listening={LISTENING} onModeChange={onModeChange} />);
@@ -158,7 +166,8 @@ describe('Player Listening mode', () => {
     await settle();
     expect(document.querySelector('.dd-player__eq')).toBeNull();
     expect(document.querySelector('canvas')).toBeNull();
-    expect(document.querySelector('.dd-player__controls')).toBeNull();
+    // The bottom row keeps only FM
+    expect([...document.querySelectorAll('.dd-player__controls button')].map((b) => b.textContent)).toEqual(['FM']);
     expect(document.querySelector('.dd-player__seek')).toBeNull();
     expect(document.querySelector('.dd-player__vol')).toBeNull();
     expect(screen.queryByText('EQ')).toBeNull();
