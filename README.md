@@ -77,7 +77,7 @@ The `on…Change` callbacks are there so a host can remember the visitor's choic
 
 ### Listening mode
 
-With `listening`, an FM button (and Listening in the right-click menu) switches the Player from your files to what you're playing on Last.fm: the live track in the title ticker with a blinking LIVE, or how long ago the last one was, and the recent scrobbles in the playlist. Nothing plays in this mode, so the controls, EQ and visualizer are hidden, and switching to it pauses the song.
+With `listening`, an FM button (and Listening in the right-click menu) switches the Player from your files to what you're playing on Last.fm: the live track in the title ticker with a blinking LIVE, or how long ago the last one was, and the recent scrobbles in the playlist. Nothing plays in this mode, so the Player keeps its layout with the controls, EQ and visualizer disabled, and switching to it pauses the song.
 
 `endpoint` is a URL that answers `GET` with `{ nowPlaying, recent, fetchedAt }`, as [lastfm-fecth-lambda](https://github.com/stonedem0/lastfm-fecth-lambda) does; it keeps the Last.fm API key off the page. It must allow your page's origin (CORS). The Player asks it every `pollMs` (30 s by default) only while Listening is showing: not while the tab is hidden or the window is minimised, and less often after errors.
 
