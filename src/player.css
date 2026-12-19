@@ -408,6 +408,11 @@
 
 /* Greyed out like the transport buttons (EQ and presets, in Listening mode) */
 .dd-player__mini-btn:disabled { opacity: 0.4; cursor: default; }
+/* A disabled slider greys out with its label and value (vol, bal, seek, EQ bands, in Listening mode) */
+.dd-player__row:has(input:disabled),
+.dd-player__seek:has(input:disabled),
+.dd-player__eq-sliders label:has(input:disabled) { opacity: 0.4; }
+.dd-player input[type="range"]:disabled { cursor: default; }
 
 /* ── Transport controls ──────────────────────────────────────────────────── */
 
