@@ -271,8 +271,7 @@ export function Player({
     const observer = new ResizeObserver(fit);
     observer.observe(canvas);
     return () => observer.disconnect();
-    // Listening mode takes the canvas away: fit the new one when it's back
-  }, [isListening]);
+  }, []);
 
   // ── Audio graph (imperative to survive StrictMode double-invoke) ──────────
   // The graph itself lives in core/audio-engine.js, shared with the vanilla
@@ -728,20 +727,18 @@ export function Player({
   const toggleMode = () => switchMode(isListening ? 'files' : 'listening');
   type MainItem = { label: string; run: () => void; checked?: boolean; disabled?: boolean } | 'separator' | { heading: string };
   const mainItems: MainItem[] = [
-    // Nothing plays in Listening mode: no transport, no EQ
-    ...(isListening ? [] : [
-      { label: 'Play', run: () => void handlePlay(), disabled: isPlaying || !playlist.length },
-      { label: 'Pause', run: handlePause, disabled: !isPlaying },
-      { label: 'Stop', run: handleStop },
-      { label: 'Previous', run: goPrev, disabled: !playlist.length },
-      { label: 'Next', run: goNext, disabled: !playlist.length },
-      'separator' as const,
-    ]),
+    // Nothing plays in Listening mode: the same menu, with the transport and EQ disabled
+    { label: 'Play', run: () => void handlePlay(), disabled: isListening || isPlaying || !playlist.length },
+    { label: 'Pause', run: handlePause, disabled: isListening || !isPlaying },
+    { label: 'Stop', run: handleStop, disabled: isListening },
+    { label: 'Previous', run: goPrev, disabled: isListening || !playlist.length },
+    { label: 'Next', run: goNext, disabled: isListening || !playlist.length },
+    'separator',
     { label: 'Playlist', run: () => togglePanel('playlist'), checked: showPlaylist },
-    ...(isListening ? [] : [{ label: 'Equalizer', run: () => togglePanel('eq'), checked: showEq }]),
+    { label: 'Equalizer', run: () => togglePanel('eq'), checked: showEq, disabled: isListening },
     ...(listening ? [{ label: 'Listening', run: toggleMode, checked: isListening }] : []),
     // Winamp started its visualization plugin (MilkDrop) from here, not a button
-    ...(onVisualizerToggle && !isListening ? [{ label: 'Visualization', run: onVisualizerToggle, checked: visualizerOpen }] : []),
+    ...(onVisualizerToggle ? [{ label: 'Visualization', run: onVisualizerToggle, checked: visualizerOpen, disabled: isListening }] : []),
     'separator',
     { heading: 'Skins' },
     ...Object.values(SKINS).map(sk => ({ label: sk.label, run: () => chooseSkin(sk.id), checked: sk.id === skinId })),
@@ -858,56 +855,55 @@ export function Player({
           <div className="dd-player__viz">
             {isListening ? (
               <span className={`dd-player__live${latest?.nowPlaying && !offline ? ' dd-player__live--on' : ''}`}>{offline && latest ? 'offline' : latest ? when(latest) : ''}</span>
-            ) : (<>
+            ) : (
             <button type="button" className="dd-player__timer" onClick={switchTime}
               title={timeMode === 'elapsed' ? 'Time played (click for time left)' : 'Time left (click for time played)'}
               aria-label={`${timeMode === 'elapsed' ? 'Time played' : 'Time left'} ${timer} (click to switch)`}>{timer}</button>
+            )}
+            {/* Still there in Listening (same layout), but nothing plays, so it can't be clicked */}
             <canvas ref={canvasRef} width={100} height={35}
-              className="dd-player__viz-canvas" role="button" tabIndex={0}
+              className="dd-player__viz-canvas" role="button" tabIndex={isListening ? -1 : 0} aria-disabled={isListening || undefined}
               aria-label={`Visualizer: ${vizMode === 'bars' ? 'spectrum' : vizMode === 'scope' ? 'oscilloscope' : 'off'} (click to change)`}
-              title="Click to change the visualizer"
-              onClick={cycleViz}
-              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycleViz(); } }} />
-            </>)}
+              title={isListening ? undefined : 'Click to change the visualizer'}
+              onClick={isListening ? undefined : cycleViz}
+              onKeyDown={e => { if (!isListening && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); cycleViz(); } }} />
           </div>
 
           <div className="dd-player__track">
             <p className="dd-player__neon" data-text={tickerText}>{tickerText || ' '}</p>
           </div>
 
-          {!isListening && (<>
+          {/* In Listening every control stays where it is, disabled: nothing plays */}
           <div className="dd-player__screen dd-player__kbps">
-            <span className="dd-player__screen-value">{kbps}</span>
+            <span className="dd-player__screen-value">{isListening ? '' : kbps}</span>
             <span className="dd-player__screen-unit">kbps</span>
           </div>
           <div className="dd-player__screen dd-player__khz">
-            <span className="dd-player__screen-value">{khz}</span>
+            <span className="dd-player__screen-value">{isListening ? '' : khz}</span>
             <span className="dd-player__screen-unit">kHz</span>
           </div>
-          </>)}
 
           <div className="dd-player__panels">
-            {!isListening && <button className="dd-player__mini-btn" onClick={() => togglePanel('eq')}>EQ</button>}
+            <button className="dd-player__mini-btn" onClick={() => togglePanel('eq')} disabled={isListening}>EQ</button>
             <button className="dd-player__mini-btn" onClick={() => togglePanel('playlist')}>PL</button>
           </div>
 
-          {!isListening && (<>
           <div className="dd-player__row dd-player__vol">
             <span className="dd-player__row-label">vol</span>
-            <input type="range" min={0} max={100} value={volume} className="dd-player__volume" aria-label="Volume"
+            <input type="range" min={0} max={100} value={volume} className="dd-player__volume" aria-label="Volume" disabled={isListening}
               onChange={e => setVolume(Number(e.target.value))} />
             <span className="dd-player__row-value">{volume}</span>
           </div>
           <div className="dd-player__row dd-player__bal">
             <span className="dd-player__row-label">bal</span>
-            <input type="range" min={-100} max={100} value={balance} step={1} className="dd-player__balance"
+            <input type="range" min={-100} max={100} value={balance} step={1} className="dd-player__balance" disabled={isListening}
               title="Balance" aria-label="Balance" onChange={e => setBalance(Number(e.target.value))} />
             <span className="dd-player__row-value">{balance === 0 ? 'C' : `${balance < 0 ? 'L' : 'R'}${Math.abs(balance)}`}</span>
           </div>
 
           <div className="dd-player__seek">
-            <span className="dd-player__seek-time">{fmtTime(currentTime)}</span>
-            <input type="range" min={0} max={duration || 100} value={currentTime} step={1}
+            <span className="dd-player__seek-time">{fmtTime(isListening ? 0 : currentTime)}</span>
+            <input type="range" min={0} max={duration || 100} value={isListening ? 0 : currentTime} step={1} disabled={isListening}
               className="dd-player__seek-slider"
               onPointerDown={() => { isSeekingRef.current = true; }}
               onPointerUp={() => { isSeekingRef.current = false; }}
@@ -917,54 +913,48 @@ export function Player({
                 const audio = audioRef.current;
                 if (audio && isFinite(audio.duration)) audio.currentTime = v;
               }} />
-            <span className="dd-player__seek-time">-{fmtTime(Math.max(0, duration - currentTime))}</span>
+            <span className="dd-player__seek-time">-{fmtTime(isListening ? 0 : Math.max(0, duration - currentTime))}</span>
           </div>
 
-          </>)}
-
-          {/* FM sits with the transport (there's no room beside EQ / PL), and stays alone here in Listening */}
+          {/* FM sits with the transport (there's no room beside EQ / PL) */}
           <div className="dd-player__controls">
-            {!isListening && (<>
-            <button onClick={goPrev} title="Previous (Z)" aria-label="Previous"><PrevIcon /></button>
-            <button className={isPlaying ? 'dd-player__is-pressed' : undefined} onClick={handlePause} disabled={!isPlaying} title="Pause (C)" aria-label="Pause"><PauseIcon /></button>
-            <button onClick={handlePlay} title="Play (X)" aria-label="Play"><PlayIcon /></button>
-            <button onClick={handleStop} title="Stop (V)" aria-label="Stop"><StopIcon /></button>
-            <button onClick={goNext} title="Next (B)" aria-label="Next"><NextIcon /></button>
-            <button className="dd-player__upload-btn" onClick={() => uploadRef.current?.click()} title="Open file" aria-label="Open file"><EjectIcon /></button>
+            <button onClick={goPrev} disabled={isListening} title="Previous (Z)" aria-label="Previous"><PrevIcon /></button>
+            <button className={isPlaying ? 'dd-player__is-pressed' : undefined} onClick={handlePause} disabled={!isPlaying || isListening} title="Pause (C)" aria-label="Pause"><PauseIcon /></button>
+            <button onClick={handlePlay} disabled={isListening} title="Play (X)" aria-label="Play"><PlayIcon /></button>
+            <button onClick={handleStop} disabled={isListening} title="Stop (V)" aria-label="Stop"><StopIcon /></button>
+            <button onClick={goNext} disabled={isListening} title="Next (B)" aria-label="Next"><NextIcon /></button>
+            <button className="dd-player__upload-btn" onClick={() => uploadRef.current?.click()} disabled={isListening} title="Open file" aria-label="Open file"><EjectIcon /></button>
             <input ref={uploadRef} type="file" accept="audio/*" style={{ display: 'none' }} onChange={handleUpload} />
-            </>)}
             {listening && (
               <button className="dd-player__toggle dd-player__fm" aria-pressed={isListening}
                 onClick={toggleMode} title="Listening (last.fm)">FM</button>
             )}
-            {!isListening && (<>
             <button
               className={`dd-player__toggle dd-player__shuffle${shuffle ? ' dd-player__toggle--on' : ''}`}
-              aria-pressed={shuffle} onClick={() => setShuffle(v => !v)}
+              aria-pressed={shuffle} onClick={() => setShuffle(v => !v)} disabled={isListening}
               title="Shuffle" aria-label="Shuffle"
             ><ShuffleIcon /></button>
             <button
               className={`dd-player__toggle dd-player__repeat${repeat ? ' dd-player__toggle--on' : ''}`}
-              aria-pressed={repeat} onClick={() => setRepeat(v => !v)}
+              aria-pressed={repeat} onClick={() => setRepeat(v => !v)} disabled={isListening}
               title="Repeat" aria-label="Repeat"
             ><RepeatIcon /></button>
-            </>)}
           </div>
 
         </div>
       </div>
 
       {/* EQ: under the main window, above the playlist, as in Winamp */}
-      {showEq && !isListening && (
+      {showEq && (
         <div className="dd-player__eq" ref={eqDomRef} onContextMenu={openMainMenu}>
           <div className="dd-player__eq-panel">
             <div className="dd-player__eq-header"><span>equalizer</span></div>
             <div className="dd-player__eq-presets">
               <div className="dd-player__eq-side">
-                <button className="dd-player__mini-btn" onClick={() => setShowPresets(v => !v)}>presets ▾</button>
+                <button className="dd-player__mini-btn" onClick={() => setShowPresets(v => !v)} disabled={isListening}>presets ▾</button>
                 <div className={`dd-player__dropdown-menu${showPresets ? ' open' : ''}`}>
                   {EQ_PRESET_ORDER.map(key => (
-                    <button key={key} role="menuitem" onClick={() => applyPreset(key)}>
+                    <button key={key} role="menuitem" onClick={() => applyPreset(key)} disabled={isListening}>
                       {key.replace(/\b\w/g, m => m.toUpperCase())}
                     </button>
                   ))}
@@ -975,7 +965,7 @@ export function Player({
                   <label key={i}>
                     <span>{EQ_LABELS[i]}</span>
                     <input className="dd-player__eq-slider" type="range" min={-12} max={12}
-                      value={eqBands[i]} data-band={i}
+                      value={eqBands[i]} data-band={i} disabled={isListening}
                       onChange={e => {
                         const v = Number(e.target.value);
                         setEqBands(prev => { const n = [...prev]; n[i] = v; return n; });

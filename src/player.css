@@ -406,6 +406,9 @@
   cursor: pointer;
 }
 
+/* Greyed out like the transport buttons (EQ and presets, in Listening mode) */
+.dd-player__mini-btn:disabled { opacity: 0.4; cursor: default; }
+
 /* ── Transport controls ──────────────────────────────────────────────────── */
 
 .dd-player__controls {

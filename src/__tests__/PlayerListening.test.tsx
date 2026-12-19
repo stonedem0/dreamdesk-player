@@ -65,10 +65,10 @@ describe('Player Listening mode', () => {
     await act(async () => { fireEvent.click(fm); });
     expect(onModeChange).toHaveBeenLastCalledWith('listening');
     expect(fm.getAttribute('aria-pressed')).toBe('true');
-    expect(playBtn()).toBeNull();
+    expect(playBtn()).toHaveProperty('disabled', true);
     await act(async () => { fireEvent.click(fm); });
     expect(onModeChange).toHaveBeenLastCalledWith('files');
-    expect(playBtn()).not.toBeNull();
+    expect(playBtn()).toHaveProperty('disabled', false);
     expect(neon()).toBe('Rival Dealer — Burial');
   });
 
@@ -88,7 +88,7 @@ describe('Player Listening mode', () => {
     expect(item.getAttribute('aria-checked')).toBe('false');
     await act(async () => { fireEvent.click(item); });
     expect(onModeChange).toHaveBeenCalledWith('listening');
-    expect(playBtn()).toBeNull();
+    expect(playBtn()).toHaveProperty('disabled', true);
   });
 
   it('shows the live track with LIVE', async () => {
@@ -161,17 +161,35 @@ describe('Player Listening mode', () => {
     expect(document.querySelector('.dd-player__playlist-time')?.textContent).toBe("couldn't reach last.fm");
   });
 
-  it('hides EQ, visualizer and controls in Listening', async () => {
+  it('keeps the Files layout in Listening, with everything but PL and FM disabled', async () => {
     render(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" defaultFullscreen />);
     await settle();
-    expect(document.querySelector('.dd-player__eq')).toBeNull();
-    expect(document.querySelector('canvas')).toBeNull();
-    // The bottom row keeps only FM
-    expect([...document.querySelectorAll('.dd-player__controls button')].map((b) => b.textContent)).toEqual(['FM']);
-    expect(document.querySelector('.dd-player__seek')).toBeNull();
-    expect(document.querySelector('.dd-player__vol')).toBeNull();
-    expect(screen.queryByText('EQ')).toBeNull();
-    expect(screen.getByText('PL')).not.toBeNull();
+    // Same pieces as in Files mode
+    expect(document.querySelector('canvas')).not.toBeNull();
+    expect(document.querySelector('.dd-player__kbps')).not.toBeNull();
+    expect(document.querySelector('.dd-player__eq')).not.toBeNull();
+    expect([...document.querySelectorAll('.dd-player__controls button')].map((b) => b.getAttribute('aria-label') ?? b.textContent))
+      .toEqual(['Previous', 'Pause', 'Play', 'Stop', 'Next', 'Open file', 'FM', 'Shuffle', 'Repeat']);
+    // Only PL and FM still work
+    const enabled = [...document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-testid="window"] button, [data-testid="window"] input')]
+      .filter((el) => !el.disabled && el.type !== 'file')
+      .map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(enabled).toEqual(['PL', 'FM']);
+    // Nothing of the paused song's time or bitrate
+    expect([...document.querySelectorAll('.dd-player__seek-time')].map((e) => e.textContent)).toEqual(['0:00', '-0:00']);
+    expect(document.querySelector('.dd-player__kbps .dd-player__screen-value')?.textContent).toBe('');
+  });
+
+  it('disables the transport, Equalizer and Visualization in the right-click menu in Listening', async () => {
+    render(<Player initialTracks={TRACKS} listening={LISTENING} defaultMode="listening" onVisualizerToggle={vi.fn()} />);
+    await act(async () => { fireEvent.contextMenu(document.querySelector('.dd-player__body')!); });
+    for (const name of ['Play', 'Pause', 'Stop', 'Previous', 'Next']) {
+      expect(screen.getByRole('menuitem', { name })).toHaveProperty('disabled', true);
+    }
+    for (const name of ['Equalizer', 'Visualization']) {
+      expect(screen.getByRole('menuitemcheckbox', { name })).toHaveProperty('disabled', true);
+    }
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Playlist' })).toHaveProperty('disabled', false);
   });
 
   it('pauses the song when switching to Listening, and ignores Z X C V B', async () => {
@@ -233,11 +251,9 @@ describe('Player Listening mode', () => {
     expect(rows()[0].textContent).toBe('Burial - Archangel');
   });
 
-  it('keeps the visualizer window shut in Listening: no menu item, and expanding does not open it', async () => {
+  it('keeps the visualizer window shut in Listening: expanding does not open it', async () => {
     const onVisualizerToggle = vi.fn();
     render(<Player listening={LISTENING} defaultMode="listening" onVisualizerToggle={onVisualizerToggle} />);
-    await act(async () => { fireEvent.contextMenu(document.querySelector('.dd-player__body')!); });
-    expect(screen.queryByRole('menuitemcheckbox', { name: 'Visualization' })).toBeNull();
     act(() => (windowProps.current.onFullscreen as (fs: boolean) => void)(true));
     expect(onVisualizerToggle).not.toHaveBeenCalled();
   });
