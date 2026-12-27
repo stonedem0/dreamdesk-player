@@ -477,18 +477,15 @@ describe('Player — the WebGL visualizer window', () => {
     expect(screen.queryByRole('button', { name: 'VIZ' })).toBeNull();
   });
 
-  it('expanding opens it with the playlist and EQ, and collapsing puts it back', () => {
+  it("expanding and collapsing leave it as it was: it opens only from its own button", () => {
     const onToggle = vi.fn();
     const { rerender } = render(<Player initialTracks={TRACKS} onVisualizerToggle={onToggle} visualizerOpen={false} />);
     const onFullscreen = () => windowProps.current.onFullscreen as (fs: boolean) => void;
     act(() => onFullscreen()(true));
-    expect(onToggle).toHaveBeenCalledTimes(1);
-    rerender(<Player initialTracks={TRACKS} onVisualizerToggle={onToggle} visualizerOpen />);
     act(() => onFullscreen()(false));
-    expect(onToggle).toHaveBeenCalledTimes(2);
-    // Already open before expanding: stays open after collapsing
+    rerender(<Player initialTracks={TRACKS} onVisualizerToggle={onToggle} visualizerOpen />);
     act(() => onFullscreen()(true));
     act(() => onFullscreen()(false));
-    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(onToggle).not.toHaveBeenCalled();
   });
 });

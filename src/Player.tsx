@@ -230,26 +230,15 @@ export function Player({
   const isSeekingRef  = useRef(false);
   const preFsPlaylistRef = useRef(false);
   const preFsEqRef       = useRef(false);
-  const preFsVizRef      = useRef(false);
   const playlistDomRef   = useRef<HTMLDivElement>(null);
   const eqDomRef         = useRef<HTMLDivElement>(null);
   const bytesCacheRef    = useRef<Map<string, Promise<number>>>(new Map());
   // Read by the audio-graph effect, which runs once
   const onAudioSourceRef = useRef(onAudioSource);
   useEffect(() => { onAudioSourceRef.current = onAudioSource; }, [onAudioSource]);
-  // Expanding opens the visualizer along with the playlist and EQ; collapsing
-  // puts it back the way it was, like them
-  const vizRef = useRef({ open: visualizerOpen, toggle: onVisualizerToggle });
-  useEffect(() => { vizRef.current = { open: visualizerOpen, toggle: onVisualizerToggle }; }, [visualizerOpen, onVisualizerToggle]);
+  // Expanding opens the playlist and EQ; the visualizer window opens only from its own button
   const onFullscreen = useCallback((isFullscreen: boolean) => {
     onFullscreenChange?.(isFullscreen);
-    const viz = vizRef.current;
-    if (!viz.toggle) return;
-    if (isFullscreen) {
-      preFsVizRef.current = viz.open;
-      // Nothing to visualize in Listening mode
-      if (!viz.open && !listeningRef.current) viz.toggle();
-    } else if (viz.open && !preFsVizRef.current) viz.toggle();
   }, [onFullscreenChange]);
 
   useEffect(() => { shuffleRef.current = shuffle; },  [shuffle]);
